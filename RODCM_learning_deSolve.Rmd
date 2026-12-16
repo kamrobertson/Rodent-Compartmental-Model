@@ -1,0 +1,123 @@
+---
+title: "Learning deSolve"
+output: html_notebook
+---
+
+LOAD PACKAGES
+
+```{r}
+#install.packages("deSolve")
+#install.packages("DiagrammeR")
+library(deSolve)
+library(DiagrammeR)
+```
+
+EXAMPLE OF deSolve, SOLVE EXPONENTIAL GROWTH
+
+```{r}
+exponential_growth <- function(t, state, parameters) {
+  with(as.list(c(state, parameters)), {
+    dY <- r * Y # this is where more equations go, eg.:
+    # dX <-
+    # dZ <-
+    list(c(dY)) # then need to include them here too, list(c(dY, dX, dZ))
+  })
+}
+
+parameters <- c(r = 1/10) # include any other parameters here, might also be able to use a matrix so it's neater?
+state <- c(Y = 10) # include other initial state variables here, again might also be able to use a matrix here
+times <- seq(0, 100, by = 1)
+
+out <- ode(y = state, times = times, func = exponential_growth, parms = parameters)
+
+plot(out)
+```
+
+COMPARTMENTAL MODEL DIAGRAM
+
+```{r}
+grViz("
+digraph RODCM {
+  graph [rankdir = LR]
+  
+  node [shape = box, style = filled, fillcolor = '#F4F6F6', fontname = 'Helvetica']
+  R_h; R_l; O_h; O_sl
+  
+  # Invisible nodes for external births and deaths
+  node [shape = point, width = 0, height = 0, style = invis]
+  R_h_deaths; R_l_deaths; O_h_deaths; O_sl_deaths
+  
+  # State and energy transitions
+  R_h -> R_l
+  R_h -> O_h [style = dashed]
+  R_h -> O_sl [style = dashed]
+  R_l -> O_h [style = dashed]
+  R_l -> O_sl [style = dashed]
+  O_h -> O_sl
+  O_sl -> O_h
+  R_h -> R_h
+  R_h -> R_h_deaths
+  R_l -> R_l_deaths
+  O_h -> O_h
+  O_h -> O_h_deaths
+  O_sl -> O_sl_deaths
+  
+  # Force death arrows to point straight down
+  {rank = same; R_h; R_h_deaths}
+  {rank = same; R_l; R_l_deaths}
+  {rank = same; O_h; O_h_deaths}
+  {rank = same; O_sl; O_sl_deaths}
+}
+")
+```
+
+TRY TO CODE COMPARTMENTAL EQUATIONS
+
+```{r}
+# PARAMETERS AND DESCRIPTION
+# alpha = attack rate, different for healthy owls and sublethally dosed owls and healthy rodents and lethally dosed rodents
+    # a_HH = attack rate of healthy owls on healthy rodents
+    # a_HL = attack rate of healthy owls on lethally dosed rodents
+    # a_SLH = attack rate of sublethally dosed owls on healthy rodents
+    # a_SLL = attack rate of sublethally dosed owls on lethally dosed rodents
+# lambda = conversion efficiency of healthy rodents into barn owls (recruits per rodent eaten)
+    # λ_H = recruits per healthy rodent eaten by a healthy owl
+    # λ_SL = recruits per healthy rodent eaten by a sublethally dosed owl
+# K = population cap/carrying capacity
+    # K_O = cap on owl recruitment (nest sites/territories)
+    # K_R = carrying capacity of rodents (K_R counts both R_H and R_L but only regulates R_H growth)
+# α = recovery rate of sublethally dosed owls
+# δ = mortality rate of barn owls
+    # δ_H = background mortality rate of healthy barn owls
+    # δ_SL = background mortality of sublethally dosed barn owls, plus excess mortality from sublethal effects and repeat/lethal exposure
+# ε = net intrinsic growth rate of healthy rodents (births minus background deaths)
+# beta = per-capita bait uptake rate by healthy rodents
+# ω = mortality rate of lethally dosed rodents
+
+# NOTES 
+# Linear rates currently assumed for attack rates and bait uptake rates, may want to change these (ie. Type III response if prey switching, learning, or refuges at low prey density are a limiting factor, or Type II response if handling time is a limiting factor for barn owl predation)
+# Attack rates encompass both prey preferences and success rates
+# Every poisoned rodent eaten by a healthy owl causes sublethal exposure, seems like a fair assumption based on literature
+# Repeat exposure and lethal doses are all included in δ_SL as a constant rate
+# Risk of negative recruitment rate with K_O??
+# What unit of time are we using again??
+
+RODCM_model <- function(t, state, parameters) { 
+  with(as.list(c(state, parameters)), {
+    dO_H <- R_H * (a_HH * lambda_H * O_H + a_SLH * lambda_SL * O_SL) * (1 - ( (O_H + O_SL) / K_O) ) + alpha * O_SL - δ_H * O_H - a_HL * R_L * O_H
+    dO_SL <- a_HL * R_L * O_H - alpha * O_SL - δ_SL * O_SL
+    dR_H <- ε * R_H * (1 - ( (R_H + R_L) / K_R) ) - R_H * (a_HH * O_H + a_SLH * O_SL) - beta * R_H
+    dR_L <- beta * R_H - ω * R_L - R_L * (a_HL * O_H + a_SLL * O_SL)
+    
+    list(c(dO_H, dO_SL, dR_H, dR_L))
+  })
+}
+
+parameters <- c() # Working on these in the master doc (https://unimelbcloud-my.sharepoint.com/:w:/g/personal/kmrobertson_student_unimelb_edu_au/cQqvGuuHBKKPT7vxLFl2eGEFEgUEsxO1WHNrTPRao01QX7Bgsw)
+state <- c() 
+times <- seq(, )
+
+out <- ode(y = state, times = times, func = exponential_growth, parms = parameters)
+
+plot(out)
+```
