@@ -8,8 +8,13 @@ LOAD PACKAGES
 ```{r}
 #install.packages("deSolve")
 #install.packages("DiagrammeR")
+
 library(deSolve)
 library(DiagrammeR)
+library(usethis)
+
+usethis::use_git()
+usethis::use_github()
 ```
 
 EXAMPLE OF deSolve, SOLVE EXPONENTIAL GROWTH
@@ -104,10 +109,10 @@ TRY TO CODE COMPARTMENTAL EQUATIONS
 
 RODCM_model <- function(t, state, parameters) { 
   with(as.list(c(state, parameters)), {
-    dO_H <- R_H * (a_HH * lambda_H * O_H + a_SLH * lambda_SL * O_SL) * (1 - ( (O_H + O_SL) / K_O) ) + alpha * O_SL - δ_H * O_H - a_HL * R_L * O_H
-    dO_SL <- a_HL * R_L * O_H - alpha * O_SL - δ_SL * O_SL
-    dR_H <- ε * R_H * (1 - ( (R_H + R_L) / K_R) ) - R_H * (a_HH * O_H + a_SLH * O_SL) - beta * R_H
-    dR_L <- beta * R_H - ω * R_L - R_L * (a_HL * O_H + a_SLL * O_SL)
+    dO_H <- R_H * (a_HH * λ_H * O_H + a_SLH * λ_SL * O_SL) * (1 - ( (O_H + O_SL) / K_O) ) + α * O_SL - δ_H * O_H - a_HL * R_L * O_H
+    dO_SL <- a_HL * R_L * O_H - α * O_SL - δ_SL * O_SL
+    dR_H <- ε * R_H * (1 - ( (R_H + R_L) / K_R) ) - R_H * (a_HH * O_H + a_SLH * O_SL) - β * R_H
+    dR_L <- β * R_H - ω * R_L - R_L * (a_HL * O_H + a_SLL * O_SL)
     
     list(c(dO_H, dO_SL, dR_H, dR_L))
   })
@@ -121,3 +126,47 @@ out <- ode(y = state, times = times, func = exponential_growth, parms = paramete
 
 plot(out)
 ```
+
+COMPARTMENTAL EQUATIONS V1
+
+```{r}
+# PARAMETERS AND DESCRIPTION
+# r = net intrinsic growth rate of healthy rodents (births minus background deaths), per time
+# alpha = attack rate of owls on rodents, per owl per time
+    # applies equally to healthy and lethally dosed rodents, and all owls are healthy (no sublethal class in V1)
+# omega = per-capita bait uptake rate of healthy rodents, per time
+    # moves healthy rodents (R_H) into lethally dosed rodents (R_L)
+# beta = owl growth per healthy rodent eaten (attack rate x conversion efficiency), per rodent per time
+# gamma = penalty on poisoned prey (dimensionless, >= 1)
+    # a lethally dosed rodent contributes 1/gamma as much to owl growth as a healthy rodent
+    # gamma = 1 means equal value, and gamma -> Inf means no benefit from poisoned prey
+# delta_OH = mortality rate of healthy barn owls (background; delta_OH = 1/lifespan), per time
+# delta_RL = mortality rate of lethally dosed rodents (total, since SGARs act quickly), per time
+    # no mortality term for healthy rodents, as background deaths are inside r
+
+# NOTES
+# Lotka-Volterra form: no carrying capacities, so rodents grow exponentially (when r > omega) and owls have no cap
+# Rodents only persist at low owl density if r > omega (net growth r - omega)
+# No sublethal owl compartment, and owls are never harmed by eating poisoned rodents (no secondary poisoning in V1)
+# Linear (Type I) rates assumed for attack and bait uptake
+
+RODCM_model <- function(t, state, parameters) {
+  with(as.list(c(state, parameters)), {
+    dR_H <- r * R_H - alpha * R_H * O_H - omega * R_H
+    dR_L <- omega * R_H - alpha * R_L * O_H - delta_RL * R_L
+    dO_H <- beta * (R_H + R_L / gamma) * O_H - delta_OH * O_H
+
+    list(c(dR_H, dR_L, dO_H))
+  })
+}
+
+parameters <- c() 
+state <- c() 
+times <- seq(, )
+
+out <- ode(y = state, times = times, func = exponential_growth, parms = parameters)
+
+plot(out)
+
+```
+
